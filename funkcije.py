@@ -331,22 +331,25 @@ def Chebysheva_Aproksimacija(matrica_A,q):
     exp_A = np.linalg.inv(Cqq)
     return exp_A
 
-def Lagrange(matrica_A,v=None,t=1,*args,**kwargs):
+import numpy as np
 
-    eigenvalues = np.linalg.eigvals(matrica_A)
-    d=matrica_A.shape[0]
-    n = len(eigenvalues)
-    exp_A = np.zeros((d, d))
-    I = np.eye(d)
+def Lagrange(A, v=None, t=1, *args, **kwargs):
+    lambde = np.linalg.eigvals(A)
+    n = len(lambde)
+    I = np.eye(n)
+    rezultat = np.zeros((n, n), dtype=lambde.dtype)
+
     for j in range(n):
-        koef = math.e**(eigenvalues[j]*t)
-        temp_A = np.eye(d)
-        for k in range(n):
-            if k!=j:
-                temp_A = temp_A @ ((matrica_A-I*eigenvalues[k])/(eigenvalues[j]-eigenvalues[k]))
-        exp_A = exp_A + koef*temp_A
+        L = I.copy()
 
-    return exp_A
+        for k in range(n):
+            if k != j:
+                L = L @ ((A - lambde[k] * I)
+                         / (lambde[j] - lambde[k]))
+
+        rezultat += np.exp(t * lambde[j]) * L
+
+    return rezultat
 
 def Pomocna_rekurzija(niz,t,pocetak,kraj):
     if(pocetak+1 == kraj):
@@ -379,19 +382,26 @@ def Newton(matrica_A,v=None,t=1,*args,**kwargs):
     exp_A = exp_A + temp_A
     return exp_A
 
-def Companion_Matrix_Orthes(matrica_A):
+def companion_matrix_orthes(matrica_A):
     try:
-        from pomoćne_eispack_funkcije import orthes, ortran, expm_lower_hessenberg
+        from scipy.linalg import hessenberg
+        from pomoćne_eispack_funkcije import expm_lower_hessenberg
     except ImportError as e:
         raise ImportError(
             "Nisam uspio importati Hessenberg pomoćne funkcije."
         ) from e
-    
-    packed, ort = orthes(matrica_A.T)
-    Q = ortran(packed, ort)
-    H = np.triu(packed, -1)  
-    L = H.T
-    return Q @ expm_lower_hessenberg(L) @ Q.T
+
+    # A.T = Q @ H_gornja @ Q.T
+    H_gornja, Q = hessenberg(A.T, calc_q=True)
+
+    # A = Q @ H @ Q.T
+    H = H_gornja.T
+
+    # Izračunaj stupce matrice e^H.
+    exp_H = expm_lower_hessenberg(H)
+
+    # Vrati rezultat u početnu bazu.
+    return Q @ exp_H @ Q.T
 
 def Tri_Sys_Eig(matrica_A):
     from pomoćne_eispack_funkcije import eig_orthes_QRD,exp_tD      # ORTHES + ORTRAN from earlier
